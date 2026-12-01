@@ -24,6 +24,10 @@ require "move the rolling tag through GitHub" '--method PATCH'
 require "force the rolling tag update" '-F force=true'
 require "mark the rolling release as a prerelease" "--prerelease"
 require "publish the pushed version tag" 'tag=$GITHUB_REF_NAME'
+# The repository holds builds for every Braiins Forge product, so a bare
+# v<N> tag would not say which product it releases.
+require "release only product-scoped tags" '- "forge-axe-v*"'
+require "take the version from the product-scoped tag" 'version=${GITHUB_REF_NAME#forge-axe-v}'
 require "generate notes for version releases" "--generate-notes"
 require "make rerun uploads idempotent" 'gh release upload "$tag" forge-axe/build/* --clobber'
 

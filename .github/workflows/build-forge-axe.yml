@@ -5,7 +5,7 @@ on:
     branches:
       - master
     tags:
-      - "v*"
+      - "forge-axe-v*"
   workflow_dispatch:
 
 permissions:
@@ -74,9 +74,9 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/')
         shell: bash
         run: |
-          version=${GITHUB_REF_NAME#v}
+          version=${GITHUB_REF_NAME#forge-axe-v}
           if [[ ! $version =~ ^[1-9][0-9]*$ ]]; then
-            echo "tag must have the form v<N>, where N is a positive decimal" >&2
+            echo "tag must have the form forge-axe-v<N>, where N is a positive decimal" >&2
             exit 64
           fi
           ./forge-axe/build-firmware "$version"
@@ -124,7 +124,7 @@ jobs:
           if ! gh release view "$tag" >/dev/null 2>&1; then
             gh release create "$tag" \
               --verify-tag \
-              --title "Forge Axe firmware $tag" \
+              --title "Forge Axe firmware ${tag#forge-axe-}" \
               --generate-notes
           fi
           gh release upload "$tag" forge-axe/build/* --clobber
