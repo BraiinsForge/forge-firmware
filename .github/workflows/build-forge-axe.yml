@@ -113,6 +113,12 @@ jobs:
               --notes "Automated firmware build from master."
           fi
           gh release upload "$tag" forge-axe/build/* --clobber
+          # GitHub lists and dates releases by their publish time, which
+          # replacing the files keeps. Publishing the release again stamps
+          # this build on it and lists it above the version releases; its
+          # files return 404 only between the two calls.
+          gh release edit "$tag" --draft=true >/dev/null
+          gh release edit "$tag" --draft=false --prerelease >/dev/null
 
       - name: Publish version release
         if: startsWith(github.ref, 'refs/tags/')

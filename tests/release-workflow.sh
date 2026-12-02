@@ -23,6 +23,10 @@ require "use a stable rolling tag for master" "tag=master-latest"
 require "move the rolling tag through GitHub" '--method PATCH'
 require "force the rolling tag update" '-F force=true'
 require "mark the rolling release as a prerelease" "--prerelease"
+# Without a new publish time the rolling release keeps its first date and
+# sinks below every version release.
+require "unpublish the rolling release after the upload" 'gh release edit "$tag" --draft=true'
+require "publish the rolling release again" 'gh release edit "$tag" --draft=false --prerelease'
 require "publish the pushed version tag" 'tag=$GITHUB_REF_NAME'
 # The repository holds builds for every Braiins Forge product, so a bare
 # v<N> tag would not say which product it releases.
