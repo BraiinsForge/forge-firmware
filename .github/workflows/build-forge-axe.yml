@@ -50,16 +50,28 @@ jobs:
           nix config show build-dir
           df -h / /tmp
 
+      # The restore merges the cached store database into the one the
+      # installed Nix created, which fails when their schemas differ.
+      # determinate-nix-action@v3 moves to new Nix releases on its own, so
+      # the cache is keyed by the installed Nix version: an upgrade starts
+      # a fresh cache instead of breaking every build.
+      - name: Read Nix version
+        id: nix
+        run: |
+          version=$(nix --version | tr -cs 'A-Za-z0-9.' '-')
+          echo "version=${version%-}" >> "$GITHUB_OUTPUT"
+
       # No binary cache carries forge-micro's cross toolchain or its
       # per-crate derivations, so without this every run rebuilds all of
       # them. Each commit saves the store under its own key and restores
-      # the newest earlier one; the superseded caches of the ref are
+      # the newest earlier one of the same Nix version; the superseded
+      # caches of the ref, including those of older Nix versions, are
       # purged so the repository stays under GitHub's 10 GB cache limit.
       - name: Restore and save Nix store
         uses: nix-community/cache-nix-action@v7
         with:
-          primary-key: nix-${{ runner.os }}-${{ github.sha }}
-          restore-prefixes-first-match: nix-${{ runner.os }}-
+          primary-key: nix-${{ runner.os }}-${{ steps.nix.outputs.version }}-${{ github.sha }}
+          restore-prefixes-first-match: nix-${{ runner.os }}-${{ steps.nix.outputs.version }}-
           gc-max-store-size-linux: 8G
           purge: true
           purge-prefixes: nix-${{ runner.os }}-
