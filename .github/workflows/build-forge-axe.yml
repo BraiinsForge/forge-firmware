@@ -44,8 +44,12 @@ jobs:
 
       # Keep build trees on the root disk that the cleanup enlarges,
       # whatever the runner image mounts at /tmp.
+      # Determinate Nix 3.25.0 creates the store database with a provenance
+      # column that cache-nix-action's merge does not know, so every cache
+      # hit fails (nix-community/cache-nix-action#372). Stay on 3.24.5
+      # until that is fixed.
       - name: Install Nix
-        uses: DeterminateSystems/determinate-nix-action@v3
+        uses: DeterminateSystems/determinate-nix-action@v3.24.5
         with:
           extra-conf: |
             build-dir = /nix/var/nix/builds
@@ -57,8 +61,7 @@ jobs:
           df -h / /tmp
 
       # The restore merges the cached store database into the one the
-      # installed Nix created, which fails when their schemas differ.
-      # determinate-nix-action@v3 moves to new Nix releases on its own, so
+      # installed Nix created, which fails when their schemas differ, so
       # the cache is keyed by the installed Nix version: an upgrade starts
       # a fresh cache instead of breaking every build.
       - name: Read Nix version
