@@ -5,48 +5,50 @@ script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 repo_root=$(cd -- "$script_dir/.." && pwd)
 
 if (($# > 1)); then
-    echo "usage: $0 [VERSION]" >&2
+    echo "usage: $0 [RELEASE]" >&2
     exit 64
 fi
-
-version=${1-}
-if [[ -n $version ]]; then
-    if [[ ! $version =~ ^[1-9][0-9]*$ ]]; then
-        echo "VERSION must be a positive decimal without leading zeroes" >&2
-        exit 64
-    fi
-    if ((${#version} > 10)) || ((10#$version > 4294967295)); then
-        echo "VERSION must fit in an unsigned 32-bit integer" >&2
-        exit 64
-    fi
-    label=v$version
-else
-    label=master
-fi
+release=${1-}
 
 if [[ ! -f $repo_root/forge-micro/flake.nix ]]; then
     echo "forge-micro submodule is not initialized; run git submodule update --init" >&2
     exit 69
 fi
 
-# forge-micro resolves its cargo units through rostnix, which runs during
-# evaluation; its own CI builds the forge-axe outputs with the same option.
-build=(nix build --no-link --print-out-paths
-    --option allow-unsafe-native-code-during-evaluation true
-    "$repo_root#forge-axe")
-if [[ -n $version ]]; then
-    store_path=$(UBOS_FW_VERSION=$version "${build[@]}" --impure)
-else
-    store_path=$("${build[@]}")
-fi
+# forge-micro stamps each file with the version of this checkout: the
+# annotated release tag of HEAD, such as 2026.12, or else the last tag
+# followed by a time and the commit. It takes that time from
+# CI_PIPELINE_CREATED_AT, or the current time, so fixing it here makes
+# both files name one version.
+export CI_PIPELINE_CREATED_AT=${CI_PIPELINE_CREATED_AT:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}
 
 output_dir=$script_dir/build
 mkdir -p -- "$output_dir"
-for extension in bin uf2; do
-    source_file=$store_path/forge-axe-$label.$extension
-    if [[ ! -f $source_file ]]; then
-        echo "missing build output: $source_file" >&2
+# The apps write into build/ of the checkout they run in.
+cd -- "$repo_root"
+version=
+for app in image:bin uf2:uf2; do
+    extension=${app#*:}
+    # forge-micro resolves its cargo units through rostnix, which runs
+    # during evaluation; its own CI builds the forge-axe outputs with the
+    # same option. The app prints the path of the file it wrote last.
+    file=$(nix run --option allow-unsafe-native-code-during-evaluation true \
+        "$repo_root#forge-axe-${app%:*}" | tail -n 1)
+    pattern="forge-axe-(.+)\\.$extension\$"
+    if [[ ! -f $file || ! $(basename -- "$file") =~ $pattern ]]; then
+        echo "unexpected build output: $file" >&2
         exit 70
     fi
-    install -m 0644 -- "$source_file" "$output_dir/forge-axe-$label.$extension"
+    if [[ -n $version && ${BASH_REMATCH[1]} != "$version" ]]; then
+        echo "the files name two versions: $version and ${BASH_REMATCH[1]}" >&2
+        exit 70
+    fi
+    version=${BASH_REMATCH[1]}
+    if [[ -n $release && $version != "$release" ]]; then
+        echo "the build has the version $version, not $release;" \
+            "is $release an annotated tag of HEAD in a clean checkout?" >&2
+        exit 65
+    fi
+    mv -f -- "$file" "$output_dir/forge-axe-${release:-master}.$extension"
 done
+echo "forge-axe $version written to $output_dir" >&2
