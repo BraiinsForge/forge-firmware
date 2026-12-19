@@ -28,10 +28,12 @@ require "mark the rolling release as a prerelease" "--prerelease"
 require "unpublish the rolling release after the upload" 'gh release edit "$tag" --draft=true'
 require "publish the rolling release again" 'gh release edit "$tag" --draft=false --prerelease'
 require "publish the pushed version tag" 'tag=$GITHUB_REF_NAME'
-# The repository holds builds for every Braiins Forge product, so a bare
-# v<N> tag would not say which product it releases.
-require "release only product-scoped tags" '- "forge-axe-v*"'
-require "take the version from the product-scoped tag" 'version=${GITHUB_REF_NAME#forge-axe-v}'
+# forge-micro stamps the version of an annotated date tag of this
+# repository, so a release is that tag. A dev tag names no release.
+require "release date tags" '- "20*"'
+require "skip dev tags" '- "!20*.dev.*"'
+require "fetch the tags forge-micro reads the version from" "fetch-depth: 0"
+require "build the release the tag names" './forge-axe/build-firmware "$GITHUB_REF_NAME"'
 require "generate notes for version releases" "--generate-notes"
 require "make rerun uploads idempotent" 'gh release upload "$tag" forge-axe/build/* --clobber'
 
